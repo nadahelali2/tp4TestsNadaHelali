@@ -49,8 +49,11 @@ public class RagNaif {
         Document document = ClassPathDocumentLoader.loadDocument(
                 "rag.pdf", documentParser);
 
+        // Configuration initiale : recursive(300, 20)
+        // Nouvelle configuration pour améliorer les réponses
+
         DocumentSplitter splitter =
-                DocumentSplitters.recursive(300, 20);
+                DocumentSplitters.recursive(600, 50);
 
         List<TextSegment> segments = splitter.split(document);
 
@@ -78,12 +81,13 @@ public class RagNaif {
         System.out.println("Nombre de segments : " + segments.size());
 
         // Phase 2 : récupération des informations
+        // Configuration initiale : maxResults(2)
 
         ContentRetriever contentRetriever =
                 EmbeddingStoreContentRetriever.builder()
                         .embeddingStore(embeddingStore)
                         .embeddingModel(embeddingModel)
-                        .maxResults(2)
+                        .maxResults(4)
                         .minScore(0.5)
                         .build();
 
@@ -146,7 +150,7 @@ public class RagNaif {
                 EmbeddingSearchRequest embeddingSearchRequest =
                         EmbeddingSearchRequest.builder()
                                 .queryEmbedding(embeddingQuestion)
-                                .maxResults(2)
+                                .maxResults(4)
                                 .minScore(0.5)
                                 .build();
 
