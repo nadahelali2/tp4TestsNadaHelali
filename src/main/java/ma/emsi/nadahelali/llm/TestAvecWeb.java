@@ -20,6 +20,7 @@ import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.rag.content.retriever.EmbeddingStoreContentRetriever;
 import dev.langchain4j.rag.content.retriever.WebSearchContentRetriever;
 import dev.langchain4j.rag.query.router.DefaultQueryRouter;
+import dev.langchain4j.rag.query.router.LanguageModelQueryRouter;
 import dev.langchain4j.rag.query.router.QueryRouter;
 import dev.langchain4j.service.AiServices;
 import dev.langchain4j.store.embedding.EmbeddingStore;
@@ -28,6 +29,7 @@ import dev.langchain4j.web.search.WebSearchEngine;
 import dev.langchain4j.web.search.tavily.TavilyWebSearchEngine;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Scanner;
 
 public class TestAvecWeb {
@@ -92,13 +94,30 @@ public class TestAvecWeb {
                         .maxResults(3)
                         .build();
 
-        // Routage vers les deux récupérateurs
+        // Ancien routage : utilise les deux récupérateurs
 
+        /*
         QueryRouter queryRouter =
                 new DefaultQueryRouter(
                         contentRetriever,
                         webContentRetriever
                 );
+        */
+
+        // Bonus : choix du récupérateur pertinent
+
+        Map<ContentRetriever, String> descriptions = Map.of(
+                contentRetriever,
+                "Support de cours sur l'intelligence artificielle, "
+                        + "les LLM, le fine-tuning, le RAG et LangChain4j.",
+                webContentRetriever,
+                "Recherche sur Internet pour les actualités, "
+                        + "les événements récents et les questions "
+                        + "qui ne concernent pas le support de cours."
+        );
+
+        QueryRouter queryRouter =
+                new LanguageModelQueryRouter(model, descriptions);
 
         RetrievalAugmentor retrievalAugmentor =
                 DefaultRetrievalAugmentor.builder()
