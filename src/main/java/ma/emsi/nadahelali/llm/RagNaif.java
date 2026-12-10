@@ -14,10 +14,15 @@ import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.embedding.onnx.allminilml6v2.AllMiniLmL6V2EmbeddingModel;
 import dev.langchain4j.model.google.genai.GoogleGenAiChatModel;
 import dev.langchain4j.model.output.Response;
+import dev.langchain4j.rag.content.Content;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.rag.content.retriever.EmbeddingStoreContentRetriever;
+import dev.langchain4j.rag.query.Query;
 import dev.langchain4j.service.AiServices;
 import dev.langchain4j.store.embedding.EmbeddingStore;
+import dev.langchain4j.store.embedding.EmbeddingMatch;
+import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
+import dev.langchain4j.store.embedding.EmbeddingSearchResult;
 import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
 
 import java.util.List;
@@ -62,6 +67,16 @@ public class RagNaif {
 
         embeddingStore.addAll(listeEmbedding, segments);
 
+        // Affichage des segments enregistrés
+
+        System.out.println("Segments enregistrés :");
+
+        for (TextSegment segment : segments) {
+            System.out.println(segment.text());
+        }
+
+        System.out.println("Nombre de segments : " + segments.size());
+
         // Phase 2 : récupération des informations
 
         ContentRetriever contentRetriever =
@@ -78,10 +93,19 @@ public class RagNaif {
                 .contentRetriever(contentRetriever)
                 .build();
 
-        conversationAvec(assistant);
+        conversationAvec(
+                assistant,
+                contentRetriever,
+                embeddingModel,
+                embeddingStore
+        );
     }
 
-    private static void conversationAvec(Assistant assistant) {
+    private static void conversationAvec(
+            Assistant assistant,
+            ContentRetriever contentRetriever,
+            EmbeddingModel embeddingModel,
+            EmbeddingStore<TextSegment> embeddingStore) {
 
         try (Scanner scanner = new Scanner(System.in)) {
             while (true) {
@@ -97,6 +121,49 @@ public class RagNaif {
 
                 if ("fin".equalsIgnoreCase(question)) {
                     break;
+                }
+
+                // Affichage des segments retrouvés
+
+                Query query = Query.from(question);
+
+                List<Content> contenus =
+                        contentRetriever.retrieve(query);
+
+                System.out.println("Segments retrouvés :");
+
+                for (Content contenu : contenus) {
+                    System.out.println(contenu.textSegment().text());
+                }
+
+                // 1. Récupérer l'embedding de la question :
+
+                Embedding embeddingQuestion =
+                        embeddingModel.embed(question).content();
+
+                // 2. Construire la requête de recherche des éléments pertinents
+
+                EmbeddingSearchRequest embeddingSearchRequest =
+                        EmbeddingSearchRequest.builder()
+                                .queryEmbedding(embeddingQuestion)
+                                .maxResults(2)
+                                .minScore(0.5)
+                                .build();
+
+                // 3. Récupère les embeddings et segments les plus pertinents :
+
+                EmbeddingSearchResult<TextSegment> embeddingSearchResult =
+                        embeddingStore.search(embeddingSearchRequest);
+
+                // 4. Affiche les segments avec leur score :
+
+                System.out.println("Segments avec leur score :");
+
+                for (EmbeddingMatch<TextSegment> match :
+                        embeddingSearchResult.matches()) {
+
+                    System.out.println("Segment : " + match.embedded()
+                            + " avec le score : " + match.score());
                 }
 
                 String reponse = assistant.chat(question);
